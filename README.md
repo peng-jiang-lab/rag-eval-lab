@@ -1,0 +1,26 @@
+# RAG Eval Lab
+
+A reproducible baseline for the retrieval stage of a retrieval-augmented generation (RAG) system. The benchmark compares two lexical rankers on 16 hand-labeled queries over eight synthetic documentation snippets.
+
+## Run the benchmark
+
+Use Node.js 24. The benchmark uses the standard library and runs offline without API keys.
+
+```sh
+node retrieval-pilot.mjs
+```
+
+## Method and results
+
+Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Ties are ordered by document ID. Documents with no matching terms are excluded.
+
+| Retrieval method | Recall@1 | Recall@3 | Mean reciprocal rank |
+| --- | ---: | ---: | ---: |
+| Token overlap | 0.625 | 0.875 | 0.740 |
+| IDF-weighted overlap | 0.625 | 0.875 | 0.740 |
+
+Each query has one labeled relevant document. Recall@k is the fraction of queries where it appears in the first k ranks. Mean reciprocal rank averages the inverse of the relevant document’s rank across queries, with misses scored as zero. The script prints the rank for each query so individual results can be checked.
+
+The two methods returned the same relevant ranks on this fixture. Both missed “get a copy of a past bill,” whose relevant document used “invoice.” The fixture is small and hand-written. These scores describe this corpus and query set, and answer generation is outside the scope of this baseline.
+
+The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.
