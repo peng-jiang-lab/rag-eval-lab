@@ -1,12 +1,18 @@
 name: Benchmark CI
 
+
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '17 9 * * *'
+      timezone: 'Australia/Sydney'
+
 
 permissions:
   contents: read
+
 
 jobs:
   benchmark:
