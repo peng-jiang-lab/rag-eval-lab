@@ -12,22 +12,22 @@ const documents = {
 };
 
 const queries = [
-  ['restore a deleted workspace', 'restore'],
-  ['recover a removed workspace', 'restore'],
-  ['export workspace reports as CSV', 'export'],
-  ['download spreadsheet of workspace reports', 'export'],
-  ['share workspace reports with a viewer link', 'share'],
-  ['let someone see workspace reports', 'share'],
-  ['manage weekly report alerts', 'alert'],
-  ['stop recurring email summaries', 'alert'],
-  ['rotate an API token', 'rotate'],
-  ['replace a developer credential', 'rotate'],
-  ['download an invoice', 'billing'],
-  ['get a copy of a past bill', 'billing'],
-  ['invite a workspace member', 'members'],
-  ['add a teammate to a workspace', 'members'],
-  ['change the report time zone', 'timezone'],
-  ['adjust timestamps on a report', 'timezone'],
+  ['restore a deleted workspace', 'restore', 'Direct'],
+  ['recover a removed workspace', 'restore', 'Paraphrase'],
+  ['export workspace reports as CSV', 'export', 'Direct'],
+  ['download spreadsheet of workspace reports', 'export', 'Paraphrase'],
+  ['share workspace reports with a viewer link', 'share', 'Direct'],
+  ['let someone see workspace reports', 'share', 'Paraphrase'],
+  ['manage weekly report alerts', 'alert', 'Direct'],
+  ['stop recurring email summaries', 'alert', 'Paraphrase'],
+  ['rotate an API token', 'rotate', 'Direct'],
+  ['replace a developer credential', 'rotate', 'Paraphrase'],
+  ['download an invoice', 'billing', 'Direct'],
+  ['get a copy of a past bill', 'billing', 'Paraphrase'],
+  ['invite a workspace member', 'members', 'Direct'],
+  ['add a teammate to a workspace', 'members', 'Paraphrase'],
+  ['change the report time zone', 'timezone', 'Direct'],
+  ['adjust timestamps on a report', 'timezone', 'Paraphrase'],
 ];
 
 const stopwords = new Set('a an as from in of on the to with'.split(' '));
@@ -71,6 +71,18 @@ function metrics(ranks) {
 const overlap = ranksFor(false);
 const weighted = ranksFor(true);
 console.table({ 'Token overlap': metrics(overlap), 'IDF-weighted overlap': metrics(weighted) });
+console.log('Results by query group:');
+const groupedResults = [];
+for (const group of ['Direct', 'Paraphrase']) {
+  const queryIndexes = queries.flatMap(([, , label], index) => label === group ? [index] : []);
+  groupedResults.push(
+    { Group: group, Method: 'Token overlap', Queries: queryIndexes.length,
+      ...metrics(queryIndexes.map(index => overlap[index])) },
+    { Group: group, Method: 'IDF-weighted overlap', Queries: queryIndexes.length,
+      ...metrics(queryIndexes.map(index => weighted[index])) },
+  );
+}
+console.table(groupedResults);
 console.log('Relevant document ranks (0 = no match):');
 for (const [i, [query]] of queries.entries()) {
   console.log(`${overlap[i]} -> ${weighted[i]}  ${query}`);

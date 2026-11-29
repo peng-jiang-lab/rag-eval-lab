@@ -21,6 +21,8 @@ Both rankers tokenize text, remove a small set of common words, and score unique
 
 Each query has one labeled relevant document. Recall@k is the fraction of queries where it appears in the first k ranks. Mean reciprocal rank averages the inverse of the relevant document’s rank across queries, with misses scored as zero. The script prints the rank for each query so individual results can be checked.
 
+Each of the eight documents has one direct query that uses its wording and one paraphrase that rephrases the request. The benchmark reports each group separately. Both methods ranked the relevant document first for all eight direct queries and for two of the eight paraphrases. The overall Recall@1 of 0.625 obscures that gap.
+
 The two methods returned the same relevant ranks on this fixture. Both missed “get a copy of a past bill,” whose relevant document used “invoice.” The fixture is small and hand-written. These scores describe this corpus and query set, and answer generation is outside the scope of this baseline.
 
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.
