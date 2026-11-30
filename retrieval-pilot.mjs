@@ -62,28 +62,43 @@ function ranksFor(weighted) {
 function metrics(ranks) {
   const recall = k => ranks.filter(rank => rank > 0 && rank <= k).length / ranks.length;
   return {
-    'Recall@1': recall(1).toFixed(3),
-    'Recall@3': recall(3).toFixed(3),
-    MRR: (ranks.reduce((sum, rank) => sum + (rank ? 1 / rank : 0), 0) / ranks.length).toFixed(3),
+    recallAt1: recall(1),
+    recallAt3: recall(3),
+    mrr: ranks.reduce((sum, rank) => sum + (rank ? 1 / rank : 0), 0) / ranks.length,
   };
 }
 
-const overlap = ranksFor(false);
-const weighted = ranksFor(true);
-console.table({ 'Token overlap': metrics(overlap), 'IDF-weighted overlap': metrics(weighted) });
-console.log('Results by query group:');
-const groupedResults = [];
-for (const group of ['Direct', 'Paraphrase']) {
-  const queryIndexes = queries.flatMap(([, , label], index) => label === group ? [index] : []);
-  groupedResults.push(
-    { Group: group, Method: 'Token overlap', Queries: queryIndexes.length,
-      ...metrics(queryIndexes.map(index => overlap[index])) },
-    { Group: group, Method: 'IDF-weighted overlap', Queries: queryIndexes.length,
-      ...metrics(queryIndexes.map(index => weighted[index])) },
-  );
+function formatMetrics({ recallAt1, recallAt3, mrr }) {
+  return { 'Recall@1': recallAt1.toFixed(3), 'Recall@3': recallAt3.toFixed(3), MRR: mrr.toFixed(3) };
 }
-console.table(groupedResults);
-console.log('Relevant document ranks (0 = no match):');
-for (const [i, [query]] of queries.entries()) {
-  console.log(`${overlap[i]} -> ${weighted[i]}  ${query}`);
+
+const groupIndexes = Object.fromEntries(['Direct', 'Paraphrase'].map(group => [
+  group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
+]));
+const rankLists = { overlap: ranksFor(false), weighted: ranksFor(true) };
+const methods = Object.entries({ overlap: 'Token overlap', weighted: 'IDF-weighted overlap' })
+  .map(([id, name]) => {
+    const ranks = rankLists[id];
+    const groups = Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
+      group, { count: indexes.length, ...metrics(indexes.map(index => ranks[index])) },
+    ]));
+    return { id, name, overall: metrics(ranks), groups };
+  });
+const queryResults = queries.map(([query, relevantDocument, group], index) => ({
+  query, group, relevantDocument,
+  ranks: { overlap: rankLists.overlap[index], weighted: rankLists.weighted[index] },
+}));
+
+if (process.argv[2] === '--json') {
+  console.log(JSON.stringify({ methods, queries: queryResults }, null, 2));
+} else {
+  console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));
+  console.log('Results by query group:');
+  console.table(Object.keys(groupIndexes).flatMap(group => methods.map(({ name, groups }) => ({
+    Group: group, Method: name, Queries: groups[group].count, ...formatMetrics(groups[group]),
+  }))));
+  console.log('Relevant document ranks (0 = no match):');
+  for (const { query, ranks } of queryResults) {
+    console.log(`${ranks.overlap} -> ${ranks.weighted}  ${query}`);
+  }
 }

@@ -10,6 +10,8 @@ Use Node.js 24. The benchmark uses the standard library and runs offline without
 node retrieval-pilot.mjs
 ```
 
+For a machine-readable report, run `node retrieval-pilot.mjs --json`. It includes numeric overall and group metrics, each query’s relevant document, and both methods’ ranks. A rank of zero indicates a miss. Run `node --test` to check the JSON output.
+
 ## Method and results
 
 Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Ties are ordered by document ID. Documents with no matching terms are excluded.
