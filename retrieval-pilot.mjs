@@ -1,5 +1,7 @@
 // Run with Node.js 18 or newer: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
+import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
+
 const documents = {
   restore: 'Restore a deleted workspace from the recovery page within 30 days.',
   export: 'Export workspace reports as CSV from the reports menu.',
@@ -11,7 +13,7 @@ const documents = {
   timezone: 'Change the report time zone in workspace settings.',
 };
 
-const queries = [
+const baselineQueries = [
   ['restore a deleted workspace', 'restore', 'Direct'],
   ['recover a removed workspace', 'restore', 'Paraphrase'],
   ['export workspace reports as CSV', 'export', 'Direct'],
@@ -29,6 +31,9 @@ const queries = [
   ['change the report time zone', 'timezone', 'Direct'],
   ['adjust timestamps on a report', 'timezone', 'Paraphrase'],
 ];
+
+const args = process.argv.slice(2);
+const queries = args.includes('--challenge') ? challengeQueries : baselineQueries;
 
 const stopwords = new Set('a an as from in of on the to with'.split(' '));
 const terms = text => new Set(
@@ -72,7 +77,8 @@ function formatMetrics({ recallAt1, recallAt3, mrr }) {
   return { 'Recall@1': recallAt1.toFixed(3), 'Recall@3': recallAt3.toFixed(3), MRR: mrr.toFixed(3) };
 }
 
-const groupIndexes = Object.fromEntries(['Direct', 'Paraphrase'].map(group => [
+const groups = new Set(queries.map(([, , group]) => group));
+const groupIndexes = Object.fromEntries([...groups].map(group => [
   group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
 ]));
 const rankLists = { overlap: ranksFor(false), weighted: ranksFor(true) };
@@ -89,7 +95,7 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   ranks: { overlap: rankLists.overlap[index], weighted: rankLists.weighted[index] },
 }));
 
-if (process.argv[2] === '--json') {
+if (args.includes('--json')) {
   console.log(JSON.stringify({ methods, queries: queryResults }, null, 2));
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));

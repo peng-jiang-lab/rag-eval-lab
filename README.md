@@ -27,4 +27,8 @@ Each of the eight documents has one direct query that uses its wording and one p
 
 The two methods returned the same relevant ranks on this fixture. Both missed “get a copy of a past bill,” whose relevant document used “invoice.” The fixture is small and hand-written. These scores describe this corpus and query set, and answer generation is outside the scope of this baseline.
 
+### Paraphrase challenge
+
+Run `node retrieval-pilot.mjs --challenge` for eight additional hand-labeled paraphrases, one for each of the same synthetic documents. Add `--json` to export this run. On this fixture, token overlap retrieved the relevant document first for 5 of 8 queries, and IDF weighting did so for 6 of 8. Both methods found 6 of 8 in the top three. The difference came from one query about sending a read-only report link. The challenge uses the same small corpus and measures sensitivity to wording on these examples.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.

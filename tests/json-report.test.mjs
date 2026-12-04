@@ -5,10 +5,14 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../retrieval-pilot.mjs', import.meta.url));
 
-test('JSON report exposes numeric metrics and labeled ranks', () => {
-  const report = JSON.parse(execFileSync(process.execPath, [script, '--json'], {
+function readReport(...args) {
+  return JSON.parse(execFileSync(process.execPath, [script, '--json', ...args], {
     encoding: 'utf8',
   }));
+}
+
+test('JSON report exposes numeric metrics and labeled ranks', () => {
+  const report = readReport();
 
   assert.equal(report.methods.length, 2);
   for (const { overall, groups } of report.methods) {
@@ -35,4 +39,20 @@ test('JSON report exposes numeric metrics and labeled ranks', () => {
     overlap: 3,
     weighted: 3,
   });
+});
+
+test('the paraphrase challenge uses distinct queries and skips absent groups', () => {
+  const baseline = readReport();
+  const challenge = readReport('--challenge');
+  const baselineQueries = new Set(baseline.queries.map(({ query }) => query));
+
+  assert.equal(challenge.queries.length, 8);
+  assert.equal(new Set(challenge.queries.map(({ relevantDocument }) => relevantDocument)).size, 8);
+  assert.ok(challenge.queries.every(({ query, group }) =>
+    group === 'Paraphrase' && !baselineQueries.has(query)));
+  for (const { overall, groups } of challenge.methods) {
+    assert.deepEqual(Object.keys(groups), ['Paraphrase']);
+    assert.deepEqual(groups.Paraphrase, { count: 8, ...overall });
+    assert.ok(Object.values(overall).every(Number.isFinite));
+  }
 });
