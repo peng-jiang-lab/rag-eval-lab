@@ -34,6 +34,7 @@ test('JSON report exposes numeric metrics and labeled ranks', () => {
     group: 'Paraphrase',
     relevantDocument: 'billing',
     ranks: { overlap: 0, weighted: 0 },
+    topDocuments: { overlap: null, weighted: null },
   });
   assert.deepEqual(report.queries.find(({ query }) => query === 'recover a removed workspace').ranks, {
     overlap: 3,
@@ -50,6 +51,8 @@ test('the paraphrase challenge uses distinct queries and skips absent groups', (
   assert.equal(new Set(challenge.queries.map(({ relevantDocument }) => relevantDocument)).size, 8);
   assert.ok(challenge.queries.every(({ query, group }) =>
     group === 'Paraphrase' && !baselineQueries.has(query)));
+  const linkQuery = challenge.queries.find(({ query }) => query === 'send a read-only link to the report');
+  assert.deepEqual(linkQuery.topDocuments, { overlap: 'alert', weighted: 'share' });
   for (const { overall, groups } of challenge.methods) {
     assert.deepEqual(Object.keys(groups), ['Paraphrase']);
     assert.deepEqual(groups.Paraphrase, { count: 8, ...overall });

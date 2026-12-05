@@ -46,7 +46,7 @@ for (const [, words] of index) {
   for (const word of words) weights.set(word, (weights.get(word) ?? 0) + 1);
 }
 
-function ranksFor(weighted) {
+function resultsFor(weighted) {
   return queries.map(([query, relevant]) => {
     const queryTerms = terms(query);
     const scores = index.map(([id, words]) => {
@@ -60,7 +60,10 @@ function ranksFor(weighted) {
     });
     const ranked = scores.filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, 'en'));
-    return ranked.findIndex(({ id }) => id === relevant) + 1;
+    return {
+      rank: ranked.findIndex(({ id }) => id === relevant) + 1,
+      topDocument: ranked[0]?.id ?? null,
+    };
   });
 }
 
@@ -81,10 +84,10 @@ const groups = new Set(queries.map(([, , group]) => group));
 const groupIndexes = Object.fromEntries([...groups].map(group => [
   group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
 ]));
-const rankLists = { overlap: ranksFor(false), weighted: ranksFor(true) };
+const results = { overlap: resultsFor(false), weighted: resultsFor(true) };
 const methods = Object.entries({ overlap: 'Token overlap', weighted: 'IDF-weighted overlap' })
   .map(([id, name]) => {
-    const ranks = rankLists[id];
+    const ranks = results[id].map(({ rank }) => rank);
     const groups = Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
       group, { count: indexes.length, ...metrics(indexes.map(index => ranks[index])) },
     ]));
@@ -92,7 +95,11 @@ const methods = Object.entries({ overlap: 'Token overlap', weighted: 'IDF-weight
   });
 const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   query, group, relevantDocument,
-  ranks: { overlap: rankLists.overlap[index], weighted: rankLists.weighted[index] },
+  ranks: { overlap: results.overlap[index].rank, weighted: results.weighted[index].rank },
+  topDocuments: {
+    overlap: results.overlap[index].topDocument,
+    weighted: results.weighted[index].topDocument,
+  },
 }));
 
 if (args.includes('--json')) {

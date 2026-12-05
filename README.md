@@ -10,7 +10,7 @@ Use Node.js 24. The benchmark uses the standard library and runs offline without
 node retrieval-pilot.mjs
 ```
 
-For a machine-readable report, run `node retrieval-pilot.mjs --json`. It includes numeric overall and group metrics, each query’s relevant document, and both methods’ ranks. A rank of zero indicates a miss. Run `node --test` to check the JSON output.
+For a machine-readable report, run `node retrieval-pilot.mjs --json`. It includes numeric overall and group metrics, each query’s relevant document, and both methods’ ranks and top document IDs. A rank of zero means the relevant document was missed. A `null` top document means the method returned no candidates. Run `node --test` to check the JSON output.
 
 ## Method and results
 
