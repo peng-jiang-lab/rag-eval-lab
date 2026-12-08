@@ -46,19 +46,35 @@ for (const [, words] of index) {
   for (const word of words) weights.set(word, (weights.get(word) ?? 0) + 1);
 }
 
-function resultsFor(weighted) {
+function overlapScore(queryTerms, documentTerms, weight = () => 1) {
+  let score = 0;
+  for (const term of queryTerms) {
+    if (documentTerms.has(term)) score += weight(term);
+  }
+  return score;
+}
+
+function trigrams(text) {
+  const grams = new Set();
+  for (const word of terms(text)) {
+    for (let start = 0; start + 3 <= word.length; start++) {
+      grams.add(word.slice(start, start + 3));
+    }
+  }
+  return grams;
+}
+
+function trigramScore(queryGrams, documentGrams) {
+  const total = queryGrams.size + documentGrams.size;
+  return total === 0 ? 0 : 2 * overlapScore(queryGrams, documentGrams) / total;
+}
+
+function resultsFor(documentIndex, tokenize, scoreDocument) {
   return queries.map(([query, relevant]) => {
-    const queryTerms = terms(query);
-    const scores = index.map(([id, words]) => {
-      let score = 0;
-      for (const word of queryTerms) {
-        if (words.has(word)) {
-          score += weighted ? Math.log(1 + index.length / weights.get(word)) : 1;
-        }
-      }
-      return { id, score };
-    });
-    const ranked = scores.filter(({ score }) => score > 0)
+    const queryTerms = tokenize(query);
+    const ranked = documentIndex
+      .map(([id, words]) => ({ id, score: scoreDocument(queryTerms, words) }))
+      .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, 'en'));
     return {
       rank: ranked.findIndex(({ id }) => id === relevant) + 1,
@@ -84,22 +100,28 @@ const groups = new Set(queries.map(([, , group]) => group));
 const groupIndexes = Object.fromEntries([...groups].map(group => [
   group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
 ]));
-const results = { overlap: resultsFor(false), weighted: resultsFor(true) };
-const methods = Object.entries({ overlap: 'Token overlap', weighted: 'IDF-weighted overlap' })
-  .map(([id, name]) => {
-    const ranks = results[id].map(({ rank }) => rank);
-    const groups = Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
-      group, { count: indexes.length, ...metrics(indexes.map(index => ranks[index])) },
-    ]));
-    return { id, name, overall: metrics(ranks), groups };
-  });
+const methodNames = { overlap: 'Token overlap', weighted: 'IDF-weighted overlap' };
+const idf = word => Math.log(1 + index.length / weights.get(word));
+const results = {
+  overlap: resultsFor(index, terms, overlapScore),
+  weighted: resultsFor(index, terms, (queryTerms, words) => overlapScore(queryTerms, words, idf)),
+};
+if (args.includes('--trigrams')) {
+  methodNames.trigrams = 'Character trigram similarity';
+  const trigramIndex = Object.entries(documents).map(([id, text]) => [id, trigrams(text)]);
+  results.trigrams = resultsFor(trigramIndex, trigrams, trigramScore);
+}
+const methods = Object.entries(methodNames).map(([id, name]) => {
+  const ranks = results[id].map(({ rank }) => rank);
+  const groups = Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
+    group, { count: indexes.length, ...metrics(indexes.map(index => ranks[index])) },
+  ]));
+  return { id, name, overall: metrics(ranks), groups };
+});
 const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   query, group, relevantDocument,
-  ranks: { overlap: results.overlap[index].rank, weighted: results.weighted[index].rank },
-  topDocuments: {
-    overlap: results.overlap[index].topDocument,
-    weighted: results.weighted[index].topDocument,
-  },
+  ranks: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rank])),
+  topDocuments: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].topDocument])),
 }));
 
 if (args.includes('--json')) {
@@ -112,6 +134,6 @@ if (args.includes('--json')) {
   }))));
   console.log('Relevant document ranks (0 = no match):');
   for (const { query, ranks } of queryResults) {
-    console.log(`${ranks.overlap} -> ${ranks.weighted}  ${query}`);
+    console.log(`${Object.values(ranks).join(' -> ')}  ${query}`);
   }
 }

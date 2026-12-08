@@ -59,3 +59,24 @@ test('the paraphrase challenge uses distinct queries and skips absent groups', (
     assert.ok(Object.values(overall).every(Number.isFinite));
   }
 });
+
+test('character trigrams add a ranker only when requested', () => {
+  const challenge = readReport('--challenge');
+  const experiment = readReport('--challenge', '--trigrams');
+
+  assert.deepEqual(experiment.methods.slice(0, 2), challenge.methods);
+  assert.equal(experiment.methods.length, 3);
+  assert.equal(experiment.methods[2].id, 'trigrams');
+  assert.ok(Number.isFinite(experiment.methods[2].overall.mrr));
+  assert.equal(experiment.queries.length, challenge.queries.length);
+  assert.equal(experiment.queries.find(({ relevantDocument }) => relevantDocument === 'restore').ranks.trigrams, 4);
+  for (const [index, query] of experiment.queries.entries()) {
+    const baseline = challenge.queries[index];
+    assert.equal(query.ranks.overlap, baseline.ranks.overlap);
+    assert.equal(query.ranks.weighted, baseline.ranks.weighted);
+    assert.ok(Number.isInteger(query.ranks.trigrams));
+    if (query.ranks.trigrams === 1) {
+      assert.equal(query.topDocuments.trigrams, query.relevantDocument);
+    }
+  }
+});

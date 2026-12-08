@@ -33,4 +33,8 @@ The two methods returned the same relevant ranks on this fixture. Both missed �
 
 Run `node retrieval-pilot.mjs --challenge` for eight additional hand-labeled paraphrases, one for each of the same synthetic documents. Add `--json` to export this run. On this fixture, token overlap retrieved the relevant document first for 5 of 8 queries, and IDF weighting did so for 6 of 8. Both methods found 6 of 8 in the top three. The difference came from one query about sending a read-only report link. The challenge uses the same small corpus and measures sensitivity to wording on these examples.
 
+### Character-trigram experiment
+
+Run `node retrieval-pilot.mjs --trigrams` to add a third lexical ranker. It compares sets of three-character sequences within words and scores twice the number of shared sequences divided by the combined set size. It put 5 of 8 baseline paraphrases first, compared with 2 of 8 for either word-based method. On the separate challenge (`--challenge --trigrams`), it tied IDF weighting at 6 of 8 top results. It also moved the recovery document from no result to fourth when the query used “space” and the document used “workspace.” These synthetic examples measure sensitivity to shared spelling.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.
