@@ -12,7 +12,7 @@ node retrieval-pilot.mjs
 
 For a machine-readable report, run `node retrieval-pilot.mjs --json`. It includes numeric overall and group metrics, each query’s relevant document, and both methods’ ranks and top document IDs. A rank of zero means the relevant document was missed. A `null` top document means the method returned no candidates. Run `node --test` to check the JSON output.
 
-Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/actions) also publish a `retrieval-reports` artifact containing both `baseline.json` and `paraphrase-challenge.json`. Reports are retained for 14 days.
+Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/actions) also publish a `retrieval-reports` artifact with `baseline.json` and `paraphrase-challenge.json`, plus a `-trigrams.json` version of each that includes the third ranker. Reports are retained for 14 days.
 
 ## Method and results
 
