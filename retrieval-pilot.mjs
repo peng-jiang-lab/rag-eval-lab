@@ -96,6 +96,20 @@ function formatMetrics({ recallAt1, recallAt3, mrr }) {
   return { 'Recall@1': recallAt1.toFixed(3), 'Recall@3': recallAt3.toFixed(3), MRR: mrr.toFixed(3) };
 }
 
+function compareRankers(methodIds, queryResults) {
+  return methodIds.flatMap((left, index) => methodIds.slice(index + 1).map(right => {
+    let leftWins = 0;
+    let rightWins = 0;
+    for (const { ranks } of queryResults) {
+      const leftRank = ranks[left] || Infinity;
+      const rightRank = ranks[right] || Infinity;
+      if (leftRank < rightRank) leftWins++;
+      if (rightRank < leftRank) rightWins++;
+    }
+    return { left, right, leftWins, rightWins, ties: queryResults.length - leftWins - rightWins };
+  }));
+}
+
 const groups = new Set(queries.map(([, , group]) => group));
 const groupIndexes = Object.fromEntries([...groups].map(group => [
   group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
@@ -123,15 +137,22 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   ranks: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rank])),
   topDocuments: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].topDocument])),
 }));
+const comparisons = args.includes('--compare')
+  ? compareRankers(methods.map(({ id }) => id), queryResults)
+  : undefined;
 
 if (args.includes('--json')) {
-  console.log(JSON.stringify({ methods, queries: queryResults }, null, 2));
+  console.log(JSON.stringify({ methods, queries: queryResults, comparisons }, null, 2));
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));
   console.log('Results by query group:');
   console.table(Object.keys(groupIndexes).flatMap(group => methods.map(({ name, groups }) => ({
     Group: group, Method: name, Queries: groups[group].count, ...formatMetrics(groups[group]),
   }))));
+  if (comparisons) {
+    console.log('Paired rank comparisons:');
+    console.table(comparisons);
+  }
   console.log('Relevant document ranks (0 = no match):');
   for (const { query, ranks } of queryResults) {
     console.log(`${Object.values(ranks).join(' -> ')}  ${query}`);

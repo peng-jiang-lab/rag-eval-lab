@@ -80,3 +80,15 @@ test('character trigrams add a ranker only when requested', () => {
     }
   }
 });
+
+test('paired comparisons treat a miss as worse than every valid rank', () => {
+  assert.equal(readReport('--trigrams').comparisons, undefined);
+  const { comparisons } = readReport('--trigrams', '--compare');
+  assert.equal(comparisons.length, 3);
+  assert.deepEqual(comparisons.find(({ left, right }) => left === 'weighted' && right === 'trigrams'), {
+    left: 'weighted', right: 'trigrams', leftWins: 1, rightWins: 4, ties: 11,
+  });
+  assert.deepEqual(readReport('--challenge', '--compare').comparisons, [
+    { left: 'overlap', right: 'weighted', leftWins: 0, rightWins: 1, ties: 7 },
+  ]);
+});
