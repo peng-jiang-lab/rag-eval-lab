@@ -1,6 +1,7 @@
-// Run with Node.js 18 or newer: node retrieval-pilot.mjs
+// Run with Node.js 24: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
 import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
 
 const documents = {
@@ -33,11 +34,18 @@ const baselineQueries = [
   ['adjust timestamps on a report', 'timezone', 'Paraphrase'],
 ];
 
-const args = process.argv.slice(2);
-const customFlag = args.find(arg => arg.startsWith('--queries='));
+const { values: options } = parseArgs({
+  options: {
+    queries: { type: 'string' },
+    challenge: { type: 'boolean' },
+    trigrams: { type: 'boolean' },
+    compare: { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
+});
 
 function loadQueryFile(path) {
-  if (!path) throw new Error('--queries= requires a JSON file path');
+  if (!path) throw new Error('--queries requires a JSON file path');
   const records = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
   if (!Array.isArray(records) || records.length === 0) {
     throw new Error('Query file must contain a nonempty JSON array');
@@ -55,13 +63,13 @@ function loadQueryFile(path) {
   });
 }
 
-const useChallenge = args.includes('--challenge');
-if (customFlag && useChallenge) {
+const hasCustomQueries = options.queries !== undefined;
+if (hasCustomQueries && options.challenge) {
   throw new Error('--queries and --challenge cannot be combined');
 }
-const queries = customFlag
-  ? loadQueryFile(customFlag.slice('--queries='.length))
-  : useChallenge ? challengeQueries : baselineQueries;
+const queries = hasCustomQueries
+  ? loadQueryFile(options.queries)
+  : options.challenge ? challengeQueries : baselineQueries;
 
 const stopwords = new Set('a an as from in of on the to with'.split(' '));
 const terms = text => new Set(
@@ -148,7 +156,7 @@ const results = {
   overlap: resultsFor(index, terms, overlapScore),
   weighted: resultsFor(index, terms, (queryTerms, words) => overlapScore(queryTerms, words, idf)),
 };
-if (args.includes('--trigrams')) {
+if (options.trigrams) {
   methodNames.trigrams = 'Character trigram similarity';
   const trigramIndex = Object.entries(documents).map(([id, text]) => [id, trigrams(text)]);
   results.trigrams = resultsFor(trigramIndex, trigrams, trigramScore);
@@ -165,11 +173,11 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   ranks: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rank])),
   topDocuments: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].topDocument])),
 }));
-const comparisons = args.includes('--compare')
+const comparisons = options.compare
   ? compareRankers(methods.map(({ id }) => id), queryResults)
   : undefined;
 
-if (args.includes('--json')) {
+if (options.json) {
   console.log(JSON.stringify({ methods, queries: queryResults, comparisons }, null, 2));
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));

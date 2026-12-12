@@ -109,10 +109,13 @@ test('a custom query file can evaluate new wording on the built-in corpus', t =>
 
   const flag = `--queries=${path}`;
   const report = readReport(flag);
+  assert.deepEqual(readReport('--queries', path), report);
   assert.equal(report.queries.length, 1);
   assert.deepEqual(report.queries[0].ranks, { overlap: 1, weighted: 1 });
   assert.deepEqual(report.methods[0].groups.Custom, { count: 1, recallAt1: 1, recallAt3: 1, mrr: 1 });
   assert.throws(() => readReport(flag, '--challenge'), /cannot be combined/);
+  assert.throws(() => readReport('--queries'), /argument|value/i);
+  assert.throws(() => readReport('--chalenge'), /Unknown option/);
 
   writeFileSync(path, JSON.stringify([{ ...query, relevantDocument: 'missing' }]));
   assert.throws(() => readReport(flag), /unknown relevantDocument/);

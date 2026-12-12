@@ -16,7 +16,7 @@ Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/
 
 ### Evaluate your own queries
 
-Save a UTF-8 JSON array of labeled queries, then run `node retrieval-pilot.mjs --queries=queries.json --json`. Each row needs a query, a group, and a relevant document ID from the built-in corpus: `restore`, `export`, `share`, `alert`, `rotate`, `billing`, `members`, or `timezone`.
+Save a UTF-8 JSON array of labeled queries, then run `node retrieval-pilot.mjs --queries queries.json --json`. The `--queries=queries.json` form also works. Each row needs a query, a group, and a relevant document ID from the built-in corpus: `restore`, `export`, `share`, `alert`, `rotate`, `billing`, `members`, or `timezone`.
 
 ```json
 [
