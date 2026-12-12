@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +11,7 @@ const script = fileURLToPath(new URL('../retrieval-pilot.mjs', import.meta.url))
 function readReport(...args) {
   return JSON.parse(execFileSync(process.execPath, [script, '--json', ...args], {
     encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
   }));
 }
 
@@ -91,4 +95,25 @@ test('paired comparisons treat a miss as worse than every valid rank', () => {
   assert.deepEqual(readReport('--challenge', '--compare').comparisons, [
     { left: 'overlap', right: 'weighted', leftWins: 0, rightWins: 1, ties: 7 },
   ]);
+});
+
+test('a custom query file can evaluate new wording on the built-in corpus', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+  const path = join(directory, 'custom queries.json');
+  const query = { query: 'download an invoice', relevantDocument: 'billing', group: 'Custom' };
+  writeFileSync(path, JSON.stringify([query]));
+  t.after(() => {
+    unlinkSync(path);
+    rmdirSync(directory);
+  });
+
+  const flag = `--queries=${path}`;
+  const report = readReport(flag);
+  assert.equal(report.queries.length, 1);
+  assert.deepEqual(report.queries[0].ranks, { overlap: 1, weighted: 1 });
+  assert.deepEqual(report.methods[0].groups.Custom, { count: 1, recallAt1: 1, recallAt3: 1, mrr: 1 });
+  assert.throws(() => readReport(flag, '--challenge'), /cannot be combined/);
+
+  writeFileSync(path, JSON.stringify([{ ...query, relevantDocument: 'missing' }]));
+  assert.throws(() => readReport(flag), /unknown relevantDocument/);
 });

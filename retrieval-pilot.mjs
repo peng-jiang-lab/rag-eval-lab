@@ -1,5 +1,6 @@
 // Run with Node.js 18 or newer: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
+import { readFileSync } from 'node:fs';
 import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
 
 const documents = {
@@ -33,7 +34,34 @@ const baselineQueries = [
 ];
 
 const args = process.argv.slice(2);
-const queries = args.includes('--challenge') ? challengeQueries : baselineQueries;
+const customFlag = args.find(arg => arg.startsWith('--queries='));
+
+function loadQueryFile(path) {
+  if (!path) throw new Error('--queries= requires a JSON file path');
+  const records = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error('Query file must contain a nonempty JSON array');
+  }
+  return records.map((record, index) => {
+    const { query, relevantDocument, group } = record ?? {};
+    const row = `Query ${index + 1}`;
+    if (typeof query !== 'string' || !query.trim() || typeof group !== 'string' || !group.trim()) {
+      throw new Error(`${row} requires nonempty query and group strings`);
+    }
+    if (typeof relevantDocument !== 'string' || !Object.hasOwn(documents, relevantDocument)) {
+      throw new Error(`${row} has an unknown relevantDocument ID`);
+    }
+    return [query, relevantDocument, group];
+  });
+}
+
+const useChallenge = args.includes('--challenge');
+if (customFlag && useChallenge) {
+  throw new Error('--queries and --challenge cannot be combined');
+}
+const queries = customFlag
+  ? loadQueryFile(customFlag.slice('--queries='.length))
+  : useChallenge ? challengeQueries : baselineQueries;
 
 const stopwords = new Set('a an as from in of on the to with'.split(' '));
 const terms = text => new Set(

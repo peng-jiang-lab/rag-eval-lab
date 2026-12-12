@@ -14,6 +14,18 @@ For a machine-readable report, run `node retrieval-pilot.mjs --json`. It include
 
 Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/actions) also publish a `retrieval-reports` artifact with `baseline.json` and `paraphrase-challenge.json`, plus a `-trigrams.json` version of each that includes the third ranker. Reports are retained for 14 days.
 
+### Evaluate your own queries
+
+Save a UTF-8 JSON array of labeled queries, then run `node retrieval-pilot.mjs --queries=queries.json --json`. Each row needs a query, a group, and a relevant document ID from the built-in corpus: `restore`, `export`, `share`, `alert`, `rotate`, `billing`, `members`, or `timezone`.
+
+```json
+[
+  { "query": "download an invoice", "relevantDocument": "billing", "group": "Direct" }
+]
+```
+
+The custom queries replace the built-in query set for that run and can be used with `--trigrams` and `--compare`. Select the built-in paraphrase fixture with `--challenge` instead of `--queries`.
+
 ## Method and results
 
 Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Ties are ordered by document ID. Documents with no matching terms are excluded.
