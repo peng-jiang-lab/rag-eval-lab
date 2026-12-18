@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
 
-const documents = {
+const builtInDocuments = {
   restore: 'Restore a deleted workspace from the recovery page within 30 days.',
   export: 'Export workspace reports as CSV from the reports menu.',
   share: 'Share workspace reports with a viewer link from the reports menu.',
@@ -36,6 +36,7 @@ const baselineQueries = [
 
 const { values: options } = parseArgs({
   options: {
+    documents: { type: 'string' },
     queries: { type: 'string' },
     challenge: { type: 'boolean' },
     trigrams: { type: 'boolean' },
@@ -44,9 +45,34 @@ const { values: options } = parseArgs({
   },
 });
 
+function readJsonFile(path) {
+  return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+function loadDocumentFile(path) {
+  if (!path) throw new Error('--documents requires a JSON file path');
+  const records = readJsonFile(path);
+  if (!records || typeof records !== 'object' || Array.isArray(records) || Object.keys(records).length === 0) {
+    throw new Error('Document file must contain a nonempty JSON object');
+  }
+  for (const [id, text] of Object.entries(records)) {
+    if (!id.trim() || typeof text !== 'string' || !text.trim()) {
+      throw new Error('Document IDs and texts must be nonempty strings');
+    }
+  }
+  return records;
+}
+
+if (options.documents !== undefined && options.queries === undefined) {
+  throw new Error('--documents requires --queries with labels for that corpus');
+}
+const documents = options.documents === undefined
+  ? builtInDocuments
+  : loadDocumentFile(options.documents);
+
 function loadQueryFile(path) {
   if (!path) throw new Error('--queries requires a JSON file path');
-  const records = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+  const records = readJsonFile(path);
   if (!Array.isArray(records) || records.length === 0) {
     throw new Error('Query file must contain a nonempty JSON array');
   }

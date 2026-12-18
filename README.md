@@ -26,6 +26,25 @@ Save a UTF-8 JSON array of labeled queries, then run `node retrieval-pilot.mjs -
 
 The custom queries replace the built-in query set for that run and can be used with `--trigrams` and `--compare`. Select the built-in paraphrase fixture with `--challenge` instead of `--queries`.
 
+To evaluate another corpus, supply `--documents documents.json` together with `--queries queries.json`. The document file is a UTF-8 JSON object mapping unique document IDs to text, and all query labels must match IDs in that file.
+
+```json
+{
+  "telescope": "Calibrate a telescope.",
+  "camera": "Clean a camera lens."
+}
+```
+
+For this corpus, a matching query file could contain:
+
+```json
+[
+  { "query": "calibrate telescope", "relevantDocument": "telescope", "group": "Direct" }
+]
+```
+
+The rankers currently tokenize ASCII letters and digits. The benchmark reads local files and runs offline.
+
 ## Method and results
 
 Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Ties are ordered by document ID. Documents with no matching terms are excluded.

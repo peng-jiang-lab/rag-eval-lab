@@ -120,3 +120,27 @@ test('a custom query file can evaluate new wording on the built-in corpus', t =>
   writeFileSync(path, JSON.stringify([{ ...query, relevantDocument: 'missing' }]));
   assert.throws(() => readReport(flag), /unknown relevantDocument/);
 });
+
+test('custom documents and queries evaluate a separate corpus', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+  const documentPath = join(directory, 'documents.json');
+  const queryPath = join(directory, 'queries.json');
+  writeFileSync(documentPath, JSON.stringify({ telescope: 'Calibrate a telescope.', camera: 'Clean a camera lens.' }));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'calibrate telescope', relevantDocument: 'telescope', group: 'Custom' },
+  ]));
+  t.after(() => {
+    unlinkSync(documentPath);
+    unlinkSync(queryPath);
+    rmdirSync(directory);
+  });
+  const args = ['--documents', documentPath, '--queries', queryPath];
+  const report = readReport(...args, '--trigrams');
+  assert.equal(report.queries.length, 1);
+  assert.deepEqual(report.queries[0].ranks, { overlap: 1, weighted: 1, trigrams: 1 });
+  assert.throws(() => readReport('--documents', documentPath), /requires --queries/);
+  writeFileSync(queryPath, JSON.stringify([{ query: 'invoice', relevantDocument: 'billing', group: 'Custom' }]));
+  assert.throws(() => readReport(...args), /unknown relevantDocument/);
+  writeFileSync(documentPath, '{}');
+  assert.throws(() => readReport(...args), /nonempty JSON object/);
+});
