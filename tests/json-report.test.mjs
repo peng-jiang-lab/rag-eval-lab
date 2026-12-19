@@ -18,6 +18,9 @@ function readReport(...args) {
 test('JSON report exposes numeric metrics and labeled ranks', () => {
   const report = readReport();
 
+  assert.equal(report.dataset.documentCount, 8);
+  assert.equal(report.dataset.queryCount, 16);
+  assert.match(report.dataset.sha256, /^[a-f0-9]{64}$/);
   assert.equal(report.methods.length, 2);
   for (const { overall, groups } of report.methods) {
     assert.equal(overall.recallAt1, 0.625);
@@ -51,6 +54,9 @@ test('the paraphrase challenge uses distinct queries and skips absent groups', (
   const challenge = readReport('--challenge');
   const baselineQueries = new Set(baseline.queries.map(({ query }) => query));
 
+  assert.equal(challenge.dataset.documentCount, baseline.dataset.documentCount);
+  assert.equal(challenge.dataset.queryCount, 8);
+  assert.notEqual(challenge.dataset.sha256, baseline.dataset.sha256);
   assert.equal(challenge.queries.length, 8);
   assert.equal(new Set(challenge.queries.map(({ relevantDocument }) => relevantDocument)).size, 8);
   assert.ok(challenge.queries.every(({ query, group }) =>
@@ -68,6 +74,7 @@ test('character trigrams add a ranker only when requested', () => {
   const challenge = readReport('--challenge');
   const experiment = readReport('--challenge', '--trigrams');
 
+  assert.deepEqual(experiment.dataset, challenge.dataset);
   assert.deepEqual(experiment.methods.slice(0, 2), challenge.methods);
   assert.equal(experiment.methods.length, 3);
   assert.equal(experiment.methods[2].id, 'trigrams');
@@ -157,7 +164,8 @@ test('custom documents and queries evaluate a separate corpus', t => {
   const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
   const documentPath = join(directory, 'documents.json');
   const queryPath = join(directory, 'queries.json');
-  writeFileSync(documentPath, JSON.stringify({ telescope: 'Calibrate a telescope.', camera: 'Clean a camera lens.' }));
+  const documents = { telescope: 'Calibrate a telescope.', camera: 'Clean a camera lens.' };
+  writeFileSync(documentPath, JSON.stringify(documents));
   writeFileSync(queryPath, JSON.stringify([
     { query: 'calibrate telescope', relevantDocument: 'telescope', group: 'Custom' },
   ]));
@@ -170,6 +178,17 @@ test('custom documents and queries evaluate a separate corpus', t => {
   const report = readReport(...args, '--trigrams');
   assert.equal(report.queries.length, 1);
   assert.deepEqual(report.queries[0].ranks, { overlap: 1, weighted: 1, trigrams: 1 });
+  assert.equal(report.dataset.documentCount, 2);
+  assert.equal(report.dataset.queryCount, 1);
+  writeFileSync(documentPath, JSON.stringify(documents, null, 2));
+  assert.deepEqual(readReport(...args).dataset, report.dataset);
+  writeFileSync(documentPath, JSON.stringify({ ...documents, camera: 'Clean a camera sensor.' }));
+  assert.notEqual(readReport(...args).dataset.sha256, report.dataset.sha256);
+  writeFileSync(documentPath, JSON.stringify(documents));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'calibrate telescope', relevantDocument: 'telescope', group: 'Direct' },
+  ]));
+  assert.notEqual(readReport(...args).dataset.sha256, report.dataset.sha256);
   assert.throws(() => readReport('--documents', documentPath), /requires --queries/);
   writeFileSync(queryPath, JSON.stringify([{ query: 'invoice', relevantDocument: 'billing', group: 'Custom' }]));
   assert.throws(() => readReport(...args), /unknown relevantDocument/);

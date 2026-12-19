@@ -1,5 +1,6 @@
 // Run with Node.js 24: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
@@ -213,7 +214,13 @@ const comparisons = options.compare
   : undefined;
 
 if (options.json) {
-  console.log(JSON.stringify({ methods, queries: queryResults, comparisons }, null, 2));
+  const documentEntries = Object.entries(documents);
+  const dataset = {
+    documentCount: documentEntries.length,
+    queryCount: queries.length,
+    sha256: createHash('sha256').update(JSON.stringify([documentEntries, queries])).digest('hex'),
+  };
+  console.log(JSON.stringify({ dataset, methods, queries: queryResults, comparisons }, null, 2));
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));
   console.log('Results by query group:');
