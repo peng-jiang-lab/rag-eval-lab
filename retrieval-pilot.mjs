@@ -42,8 +42,13 @@ const { values: options } = parseArgs({
     trigrams: { type: 'boolean' },
     compare: { type: 'boolean' },
     json: { type: 'boolean' },
+    rankings: { type: 'boolean' },
   },
 });
+
+if (options.rankings && !options.json) {
+  throw new Error('--rankings requires --json');
+}
 
 function readJsonFile(path) {
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
@@ -141,6 +146,7 @@ function resultsFor(documentIndex, tokenize, scoreDocument) {
     return {
       rank: ranked.findIndex(({ id }) => id === relevant) + 1,
       topDocument: ranked[0]?.id ?? null,
+      rankedDocuments: options.rankings ? ranked : undefined,
     };
   });
 }
@@ -198,6 +204,9 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
   query, group, relevantDocument,
   ranks: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rank])),
   topDocuments: Object.fromEntries(methods.map(({ id }) => [id, results[id][index].topDocument])),
+  rankedDocuments: options.rankings
+    ? Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rankedDocuments]))
+    : undefined,
 }));
 const comparisons = options.compare
   ? compareRankers(methods.map(({ id }) => id), queryResults)

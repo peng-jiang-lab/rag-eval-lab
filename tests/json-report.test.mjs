@@ -97,6 +97,38 @@ test('paired comparisons treat a miss as worse than every valid rank', () => {
   ]);
 });
 
+test('optional rankings expose ordered candidates and scores for each method', () => {
+  const args = ['--trigrams', '--compare'];
+  const baseline = readReport(...args);
+  const detailed = readReport(...args, '--rankings');
+
+  for (const [index, query] of detailed.queries.entries()) {
+    const { rankedDocuments, ...summary } = query;
+    assert.deepEqual(summary, baseline.queries[index]);
+    for (const { id } of detailed.methods) {
+      const ranking = rankedDocuments[id];
+      assert.equal(ranking[0]?.id ?? null, query.topDocuments[id]);
+      assert.equal(ranking.findIndex(({ id }) => id === query.relevantDocument) + 1, query.ranks[id]);
+      assert.equal(new Set(ranking.map(({ id }) => id)).size, ranking.length);
+      for (const [index, candidate] of ranking.entries()) {
+        assert.ok(Number.isFinite(candidate.score) && candidate.score > 0);
+        if (index > 0) {
+          const previous = ranking[index - 1];
+          assert.ok(previous.score > candidate.score ||
+            (previous.score === candidate.score && previous.id.localeCompare(candidate.id, 'en') <= 0));
+        }
+      }
+    }
+  }
+  const miss = detailed.queries.find(({ query }) => query === 'get a copy of a past bill');
+  assert.deepEqual(miss.rankedDocuments.overlap, []);
+  assert.deepEqual(detailed.methods, baseline.methods);
+  assert.deepEqual(detailed.comparisons, baseline.comparisons);
+  assert.throws(() => execFileSync(process.execPath, [script, '--rankings'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }), /--rankings requires --json/);
+});
+
 test('a custom query file can evaluate new wording on the built-in corpus', t => {
   const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
   const path = join(directory, 'custom queries.json');
