@@ -92,6 +92,50 @@ test('character trigrams add a ranker only when requested', () => {
   }
 });
 
+test('BM25 weights document term frequency and length, including empty token sets', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+  const documentPath = join(directory, 'documents.json');
+  const queryPath = join(directory, 'queries.json');
+  writeFileSync(documentPath, JSON.stringify({
+    'a-long': 'telescope camera camera camera',
+    'b-repeat': 'telescope telescope',
+    'c-short': 'telescope',
+    'd-empty': 'a the',
+  }));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'telescope telescope', relevantDocument: 'b-repeat', group: 'Direct' },
+    { query: 'the', relevantDocument: 'd-empty', group: 'Empty' },
+  ]));
+  t.after(() => {
+    unlinkSync(documentPath);
+    unlinkSync(queryPath);
+    rmdirSync(directory);
+  });
+
+  const args = ['--documents', documentPath, '--queries', queryPath, '--trigrams', '--rankings'];
+  const baseline = readReport(...args);
+  const report = readReport(...args, '--bm25', '--compare');
+  assert.deepEqual(report.dataset, baseline.dataset);
+  assert.deepEqual(report.methods.slice(0, 3), baseline.methods);
+  assert.equal(report.comparisons.length, 6);
+  const ranking = report.queries[0].rankedDocuments.bm25;
+  assert.deepEqual(ranking.map(({ id }) => id), ['b-repeat', 'c-short', 'a-long']);
+  // Three of four documents match, with an average token count of 7 / 4.
+  const expected = Math.log(1 + 1.5 / 3.5) * 4.4 / (2 + 1.2 * (0.25 + 0.75 * 2 / 1.75));
+  assert.ok(Math.abs(ranking[0].score - expected) < 1e-12);
+  assert.equal(report.queries[0].ranks.bm25, 1);
+  assert.deepEqual(report.queries[1].rankedDocuments.bm25, []);
+  assert.equal(report.methods[3].overall.mrr, 0.5);
+
+  writeFileSync(documentPath, JSON.stringify({ 'd-empty': 'a the' }));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'telescope', relevantDocument: 'd-empty', group: 'Empty' },
+  ]));
+  const empty = readReport(...args, '--bm25');
+  assert.deepEqual(empty.queries[0].rankedDocuments.bm25, []);
+  assert.deepEqual(empty.methods[3].overall, { recallAt1: 0, recallAt3: 0, mrr: 0 });
+});
+
 test('paired comparisons treat a miss as worse than every valid rank', () => {
   assert.equal(readReport('--trigrams').comparisons, undefined);
   const { comparisons } = readReport('--trigrams', '--compare');

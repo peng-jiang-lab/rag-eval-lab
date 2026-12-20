@@ -41,6 +41,7 @@ const { values: options } = parseArgs({
     queries: { type: 'string' },
     challenge: { type: 'boolean' },
     trigrams: { type: 'boolean' },
+    bm25: { type: 'boolean' },
     compare: { type: 'boolean' },
     json: { type: 'boolean' },
     rankings: { type: 'boolean' },
@@ -104,9 +105,9 @@ const queries = hasCustomQueries
   : options.challenge ? challengeQueries : baselineQueries;
 
 const stopwords = new Set('a an as from in of on the to with'.split(' '));
-const terms = text => new Set(
-  (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(word => !stopwords.has(word)),
-);
+const tokens = text => (text.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  .filter(word => !stopwords.has(word));
+const terms = text => new Set(tokens(text));
 
 const index = Object.entries(documents).map(([id, text]) => [id, terms(text)]);
 const weights = new Map();
@@ -193,6 +194,31 @@ if (options.trigrams) {
   methodNames.trigrams = 'Character trigram similarity';
   const trigramIndex = Object.entries(documents).map(([id, text]) => [id, trigrams(text)]);
   results.trigrams = resultsFor(trigramIndex, trigrams, trigramScore);
+}
+if (options.bm25) {
+  methodNames.bm25 = 'BM25';
+  const k1 = 1.2;
+  const b = 0.75;
+  const bm25Index = Object.entries(documents).map(([id, text]) => {
+    const words = tokens(text);
+    const frequencies = new Map();
+    for (const word of words) frequencies.set(word, (frequencies.get(word) ?? 0) + 1);
+    return [id, { frequencies, length: words.length }];
+  });
+  const averageLength = bm25Index.reduce((sum, [, doc]) => sum + doc.length, 0) / bm25Index.length;
+  results.bm25 = resultsFor(bm25Index, terms, (queryTerms, { frequencies, length }) => {
+    if (length === 0) return 0;
+    const normalization = k1 * (1 - b + b * length / averageLength);
+    let score = 0;
+    for (const term of queryTerms) {
+      const frequency = frequencies.get(term);
+      if (frequency === undefined) continue;
+      const documentFrequency = weights.get(term);
+      const idf = Math.log(1 + (index.length - documentFrequency + 0.5) / (documentFrequency + 0.5));
+      score += idf * (k1 + 1) * frequency / (frequency + normalization);
+    }
+    return score;
+  });
 }
 const methods = Object.entries(methodNames).map(([id, name]) => {
   const ranks = results[id].map(({ rank }) => rank);

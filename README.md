@@ -74,4 +74,10 @@ Run `node retrieval-pilot.mjs --trigrams` to add a third lexical ranker. It comp
 
 Add `--compare` to report how often each pair of methods ranks the relevant document higher on the same query. A miss loses to any valid rank, and equal ranks or two misses count as a tie. For example, `node retrieval-pilot.mjs --challenge --trigrams --compare` shows one trigram win and seven ties against IDF weighting, even though the two methods have the same Recall@1.
 
+### BM25 experiment
+
+Run `node retrieval-pilot.mjs --bm25 --trigrams --compare` to compare all four rankers. BM25 accounts for repeated document terms and normalizes for document length, using the same tokenizer and unique query terms as the word-based baselines. The implementation uses `k1 = 1.2`, `b = 0.75`, and the positive IDF variant documented by [Apache Lucene](https://lucene.apache.org/core/10_5_2/core/org/apache/lucene/search/similarities/BM25Similarity.html), with the term-frequency factor from [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/html/htmledition/okapi-bm25-a-non-binary-model-1.html). Length counts tokens after stopword filtering.
+
+On the 16-query baseline, BM25 achieved Recall@1 of 0.625, Recall@3 of 0.813, and MRR of 0.731. It moved the recovery document from third to fifth for “recover a removed workspace.” On the eight-query challenge (`--challenge --bm25`), BM25 matched IDF-weighted overlap on every relevant rank, with all three metrics equal to 0.750. These small synthetic fixtures contain mostly short documents, so they provide limited evidence about BM25's behavior on longer, more varied corpora.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.
