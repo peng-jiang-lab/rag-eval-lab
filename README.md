@@ -16,7 +16,7 @@ The JSON `dataset` field records the document and query counts and a SHA-256 fin
 
 Add `--rankings` to `--json` to inspect every positively scored candidate in retrieval order, with its document ID and raw score under each query's `rankedDocuments` field. Empty arrays indicate no matching candidates. Scores are method-specific and need not be comparable across rankers. This is useful for investigating misses and rank ties on your own corpus.
 
-Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/actions) also publish a `retrieval-reports` artifact with `baseline.json` and `paraphrase-challenge.json`, plus a `-trigrams.json` version of each that includes the third ranker. Reports are retained for 14 days.
+Successful [GitHub Actions runs](https://github.com/peng-jiang-lab/rag-eval-lab/actions) also publish a `retrieval-reports` artifact with `baseline.json` and `paraphrase-challenge.json`, plus a `-trigrams.json` version of each that includes the third ranker. The `baseline-all-rankers.json` and `paraphrase-challenge-all-rankers.json` reports include all four rankers, all six paired comparisons, and complete scored candidate rankings for each query. Reports are retained for 14 days.
 
 ### Evaluate your own queries
 

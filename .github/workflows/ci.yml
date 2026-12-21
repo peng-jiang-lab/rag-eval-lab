@@ -35,6 +35,8 @@ jobs:
           node retrieval-pilot.mjs --challenge --json > "$RUNNER_TEMP/retrieval-reports/paraphrase-challenge.json"
           node retrieval-pilot.mjs --trigrams --json > "$RUNNER_TEMP/retrieval-reports/baseline-trigrams.json"
           node retrieval-pilot.mjs --challenge --trigrams --json > "$RUNNER_TEMP/retrieval-reports/paraphrase-challenge-trigrams.json"
+          node retrieval-pilot.mjs --trigrams --bm25 --compare --rankings --json > "$RUNNER_TEMP/retrieval-reports/baseline-all-rankers.json"
+          node retrieval-pilot.mjs --challenge --trigrams --bm25 --compare --rankings --json > "$RUNNER_TEMP/retrieval-reports/paraphrase-challenge-all-rankers.json"
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v7
         with:
