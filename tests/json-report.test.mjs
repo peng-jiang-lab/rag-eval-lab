@@ -180,6 +180,35 @@ test('optional rankings expose ordered candidates and scores for each method', (
   }), /--rankings requires --json/);
 });
 
+test('canonically equivalent document IDs break score ties independently of file order', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+  const documentPath = join(directory, 'documents.json');
+  const queryPath = join(directory, 'queries.json');
+  const composed = '\u00e9';
+  const decomposed = 'e\u0301';
+  const entries = [[composed, 'Calibrate a telescope.'], [decomposed, 'Calibrate a telescope.']];
+  writeFileSync(documentPath, JSON.stringify(Object.fromEntries(entries)));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'calibrate telescope', relevantDocument: decomposed, group: 'Direct' },
+  ]));
+  t.after(() => {
+    unlinkSync(documentPath);
+    unlinkSync(queryPath);
+    rmdirSync(directory);
+  });
+
+  const args = ['--documents', documentPath, '--queries', queryPath, '--trigrams', '--bm25', '--rankings'];
+  const first = readReport(...args);
+  writeFileSync(documentPath, JSON.stringify(Object.fromEntries(entries.toReversed())));
+  const second = readReport(...args);
+  assert.deepEqual(first.queries, second.queries);
+  assert.deepEqual(first.methods, second.methods);
+  for (const { id } of first.methods) {
+    assert.deepEqual(first.queries[0].rankedDocuments[id].map(({ id }) => id), [decomposed, composed]);
+    assert.equal(first.queries[0].ranks[id], 1);
+  }
+});
+
 test('a custom query file can evaluate new wording on the built-in corpus', t => {
   const directory = mkdtempSync(join(tmpdir(), 'rag-eval-'));
   const path = join(directory, 'custom queries.json');

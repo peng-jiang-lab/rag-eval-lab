@@ -138,13 +138,19 @@ function trigramScore(queryGrams, documentGrams) {
   return total === 0 ? 0 : 2 * overlapScore(queryGrams, documentGrams) / total;
 }
 
+function compareDocumentIds(left, right) {
+  const localeOrder = left.localeCompare(right, 'en');
+  if (localeOrder !== 0 || left === right) return localeOrder;
+  return left < right ? -1 : 1;
+}
+
 function resultsFor(documentIndex, tokenize, scoreDocument) {
   return queries.map(([query, relevant]) => {
     const queryTerms = tokenize(query);
     const ranked = documentIndex
       .map(([id, words]) => ({ id, score: scoreDocument(queryTerms, words) }))
       .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id, 'en'));
+      .sort((a, b) => b.score - a.score || compareDocumentIds(a.id, b.id));
     return {
       rank: ranked.findIndex(({ id }) => id === relevant) + 1,
       topDocument: ranked[0]?.id ?? null,

@@ -51,7 +51,7 @@ The rankers currently tokenize ASCII letters and digits. The benchmark reads loc
 
 ## Method and results
 
-Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Ties are ordered by document ID. Documents with no matching terms are excluded.
+Both rankers tokenize text, remove a small set of common words, and score unique query terms shared with each document. Token overlap gives each match equal weight. The weighted ranker gives rare terms a larger weight using smoothed inverse document frequency. Score ties are ordered by document ID using English collation, with UTF-16 code unit order as a fallback for distinct IDs that collate equally. Documents with no matching terms are excluded.
 
 | Retrieval method | Recall@1 | Recall@3 | Mean reciprocal rank |
 | --- | ---: | ---: | ---: |
