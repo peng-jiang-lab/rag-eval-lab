@@ -88,6 +88,8 @@ This separate fixture contains six synthetic museum collection procedures and 12
 node retrieval-pilot.mjs --documents fixtures/collection-documents.json --queries fixtures/collection-queries.json --bm25 --trigrams --compare
 ```
 
+The GitHub Actions `retrieval-reports` artifact includes `collection-all-rankers.json` with the dataset fingerprint, paired comparisons, and scored candidate lists for all 12 queries.
+
 | Retrieval method | Recall@1 | Recall@3 | MRR |
 | --- | ---: | ---: | ---: |
 | Token overlap | 0.667 | 0.833 | 0.750 |
