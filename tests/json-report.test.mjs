@@ -268,3 +268,27 @@ test('custom documents and queries evaluate a separate corpus', t => {
   writeFileSync(documentPath, '{}');
   assert.throws(() => readReport(...args), /nonempty JSON object/);
 });
+
+test('the collection fixture has one direct query and one paraphrase per document', () => {
+  const documentPath = fileURLToPath(new URL('../fixtures/collection-documents.json', import.meta.url));
+  const queryPath = fileURLToPath(new URL('../fixtures/collection-queries.json', import.meta.url));
+  const report = readReport('--documents', documentPath, '--queries', queryPath, '--bm25', '--trigrams');
+  assert.equal(report.dataset.documentCount, 6);
+  assert.equal(report.dataset.queryCount, 12);
+  assert.equal(new Set(report.queries.map(({ query }) => query)).size, 12);
+  const direct = report.queries.filter(({ group }) => group === 'Direct');
+  const paraphrases = report.queries.filter(({ group }) => group === 'Paraphrase');
+  assert.equal(direct.length, 6);
+  assert.equal(paraphrases.length, 6);
+  const directIds = new Set(direct.map(({ relevantDocument }) => relevantDocument));
+  assert.equal(directIds.size, 6);
+  assert.deepEqual(new Set(paraphrases.map(({ relevantDocument }) => relevantDocument)), directIds);
+  assert.equal(report.methods.length, 4);
+  for (const { groups } of report.methods) {
+    assert.deepEqual(groups.Direct, { count: 6, recallAt1: 1, recallAt3: 1, mrr: 1 });
+    assert.equal(groups.Paraphrase.count, 6);
+  }
+  const tiff = paraphrases.find(({ relevantDocument }) => relevantDocument === 'image-export');
+  assert.equal(tiff.ranks.overlap, 2);
+  assert.equal(tiff.ranks.bm25, 1);
+});

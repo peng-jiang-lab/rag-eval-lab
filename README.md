@@ -80,4 +80,21 @@ Run `node retrieval-pilot.mjs --bm25 --trigrams --compare` to compare all four r
 
 On the 16-query baseline, BM25 achieved Recall@1 of 0.625, Recall@3 of 0.813, and MRR of 0.731. It moved the recovery document from third to fifth for “recover a removed workspace.” On the eight-query challenge (`--challenge --bm25`), BM25 matched IDF-weighted overlap on every relevant rank, with all three metrics equal to 0.750. These small synthetic fixtures contain mostly short documents, so they provide limited evidence about BM25's behavior on longer, more varied corpora.
 
+### Collection-management fixture
+
+This separate fixture contains six synthetic museum collection procedures and 12 labeled queries, one direct match and one paraphrase for each document. The procedures and labels were AI-authored for this benchmark to exercise variable-length passages and overlapping vocabulary between related tasks, such as creating and extending a loan or exporting an image and requesting permission to reproduce it. They describe a fictional collection system.
+
+```sh
+node retrieval-pilot.mjs --documents fixtures/collection-documents.json --queries fixtures/collection-queries.json --bm25 --trigrams --compare
+```
+
+| Retrieval method | Recall@1 | Recall@3 | MRR |
+| --- | ---: | ---: | ---: |
+| Token overlap | 0.667 | 0.833 | 0.750 |
+| IDF-weighted overlap | 0.583 | 0.833 | 0.708 |
+| Character trigram similarity | 0.750 | 1.000 | 0.861 |
+| BM25 | 0.667 | 0.833 | 0.750 |
+
+All four methods ranked the relevant document first for all six direct queries. BM25 ranked the image-export document first for the paraphrased TIFF request, compared with second for token overlap. Two other paraphrases had no word-based matches to their relevant documents. Trigrams found both at rank one. These results are descriptive of a small authored dataset with one positive label per query. They do not establish performance on real museum records or an independently labeled evaluation set.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.

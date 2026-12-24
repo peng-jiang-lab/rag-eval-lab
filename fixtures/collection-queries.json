@@ -1,0 +1,14 @@
+[
+  { "query": "submit an outgoing loan request", "relevantDocument": "loan-request", "group": "Direct" },
+  { "query": "arrange for another museum to borrow an artwork for a show", "relevantDocument": "loan-request", "group": "Paraphrase" },
+  { "query": "extend an active loan with revised return dates", "relevantDocument": "loan-renewal", "group": "Direct" },
+  { "query": "keep the borrowed piece for two more weeks", "relevantDocument": "loan-renewal", "group": "Paraphrase" },
+  { "query": "request permission to reproduce an object photograph in a publication", "relevantDocument": "image-rights", "group": "Direct" },
+  { "query": "get approval to print a picture in a book", "relevantDocument": "image-rights", "group": "Paraphrase" },
+  { "query": "export a high resolution image from a media record", "relevantDocument": "image-export", "group": "Direct" },
+  { "query": "save a full size TIFF copy of the photo", "relevantDocument": "image-export", "group": "Paraphrase" },
+  { "query": "record physical condition and attach inspection photographs", "relevantDocument": "condition-report", "group": "Direct" },
+  { "query": "note the scratches on the artwork before it is shipped", "relevantDocument": "condition-report", "group": "Paraphrase" },
+  { "query": "register a newly acquired object and assign an accession number", "relevantDocument": "accession", "group": "Direct" },
+  { "query": "add the donated painting to our permanent collection", "relevantDocument": "accession", "group": "Paraphrase" }
+]
