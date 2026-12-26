@@ -231,6 +231,8 @@ test('a custom query file can evaluate new wording on the built-in corpus', t =>
 
   writeFileSync(path, JSON.stringify([{ ...query, relevantDocument: 'missing' }]));
   assert.throws(() => readReport(flag), /unknown relevantDocument/);
+  writeFileSync(path, '[');
+  assert.throws(() => readReport(flag), error => error.stderr.includes(`Invalid JSON in ${path}`));
 });
 
 test('custom documents and queries evaluate a separate corpus', t => {
@@ -267,6 +269,8 @@ test('custom documents and queries evaluate a separate corpus', t => {
   assert.throws(() => readReport(...args), /unknown relevantDocument/);
   writeFileSync(documentPath, '{}');
   assert.throws(() => readReport(...args), /nonempty JSON object/);
+  writeFileSync(documentPath, '{');
+  assert.throws(() => readReport(...args), error => error.stderr.includes(`Invalid JSON in ${documentPath}`));
 });
 
 test('the collection fixture has one direct query and one paraphrase per document', () => {

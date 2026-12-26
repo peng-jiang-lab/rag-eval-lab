@@ -53,7 +53,12 @@ if (options.rankings && !options.json) {
 }
 
 function readJsonFile(path) {
-  return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+  const content = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+  try {
+    return JSON.parse(content);
+  } catch (error) {
+    throw new SyntaxError(`Invalid JSON in ${path}: ${error.message}`);
+  }
 }
 
 function loadDocumentFile(path) {
