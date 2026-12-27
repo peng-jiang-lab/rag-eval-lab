@@ -74,6 +74,8 @@ Run `node retrieval-pilot.mjs --trigrams` to add a third lexical ranker. It comp
 
 Add `--compare` to report how often each pair of methods ranks the relevant document higher on the same query. A miss loses to any valid rank, and equal ranks or two misses count as a tie. For example, `node retrieval-pilot.mjs --challenge --trigrams --compare` shows one trigram win and seven ties against IDF weighting, even though the two methods have the same Recall@1.
 
+With `--compare`, the terminal also shows pairwise counts per query group when the dataset has multiple groups. JSON reports include overall counts in `comparisons` and a `comparisonsByGroup` entry for each group.
+
 ### BM25 experiment
 
 Run `node retrieval-pilot.mjs --bm25 --trigrams --compare` to compare all four rankers. BM25 accounts for repeated document terms and normalizes for document length, using the same tokenizer and unique query terms as the word-based baselines. The implementation uses `k1 = 1.2`, `b = 0.75`, and the positive IDF variant documented by [Apache Lucene](https://lucene.apache.org/core/10_5_2/core/org/apache/lucene/search/similarities/BM25Similarity.html), with the term-frequency factor from [Introduction to Information Retrieval](https://nlp.stanford.edu/IR-book/html/htmledition/okapi-bm25-a-non-binary-model-1.html). Length counts tokens after stopword filtering.

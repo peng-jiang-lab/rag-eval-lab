@@ -137,15 +137,25 @@ test('BM25 weights document term frequency and length, including empty token set
 });
 
 test('paired comparisons treat a miss as worse than every valid rank', () => {
-  assert.equal(readReport('--trigrams').comparisons, undefined);
-  const { comparisons } = readReport('--trigrams', '--compare');
+  const summary = readReport('--trigrams');
+  assert.equal(summary.comparisons, undefined);
+  assert.equal(summary.comparisonsByGroup, undefined);
+  const { comparisons, comparisonsByGroup } = readReport('--trigrams', '--compare');
   assert.equal(comparisons.length, 3);
   assert.deepEqual(comparisons.find(({ left, right }) => left === 'weighted' && right === 'trigrams'), {
     left: 'weighted', right: 'trigrams', leftWins: 1, rightWins: 4, ties: 11,
   });
-  assert.deepEqual(readReport('--challenge', '--compare').comparisons, [
+  assert.equal(comparisonsByGroup.Direct.length, 3);
+  assert.ok(comparisonsByGroup.Direct.every(({ leftWins, rightWins, ties }) =>
+    leftWins === 0 && rightWins === 0 && ties === 8));
+  assert.deepEqual(comparisonsByGroup.Paraphrase.find(({ left, right }) => left === 'weighted' && right === 'trigrams'), {
+    left: 'weighted', right: 'trigrams', leftWins: 1, rightWins: 4, ties: 3,
+  });
+  const challenge = readReport('--challenge', '--compare');
+  assert.deepEqual(challenge.comparisons, [
     { left: 'overlap', right: 'weighted', leftWins: 0, rightWins: 1, ties: 7 },
   ]);
+  assert.deepEqual(challenge.comparisonsByGroup, { Paraphrase: challenge.comparisons });
 });
 
 test('optional rankings expose ordered candidates and scores for each method', () => {

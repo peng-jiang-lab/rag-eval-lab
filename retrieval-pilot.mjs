@@ -246,8 +246,12 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
     ? Object.fromEntries(methods.map(({ id }) => [id, results[id][index].rankedDocuments]))
     : undefined,
 }));
-const comparisons = options.compare
-  ? compareRankers(methods.map(({ id }) => id), queryResults)
+const methodIds = Object.keys(methodNames);
+const comparisons = options.compare ? compareRankers(methodIds, queryResults) : undefined;
+const comparisonsByGroup = options.compare
+  ? Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
+    group, compareRankers(methodIds, indexes.map(index => queryResults[index])),
+  ]))
   : undefined;
 
 if (options.json) {
@@ -257,7 +261,7 @@ if (options.json) {
     queryCount: queries.length,
     sha256: createHash('sha256').update(JSON.stringify([documentEntries, queries])).digest('hex'),
   };
-  console.log(JSON.stringify({ dataset, methods, queries: queryResults, comparisons }, null, 2));
+  console.log(JSON.stringify({ dataset, methods, queries: queryResults, comparisons, comparisonsByGroup }, null, 2));
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));
   console.log('Results by query group:');
@@ -267,6 +271,12 @@ if (options.json) {
   if (comparisons) {
     console.log('Paired rank comparisons:');
     console.table(comparisons);
+    if (groups.size > 1) {
+      console.log('Paired rank comparisons by query group:');
+      console.table(Object.entries(comparisonsByGroup).flatMap(([group, pairs]) =>
+        pairs.map(pair => ({ group, ...pair })),
+      ));
+    }
   }
   console.log('Relevant document ranks (0 = no match):');
   for (const { query, ranks } of queryResults) {
