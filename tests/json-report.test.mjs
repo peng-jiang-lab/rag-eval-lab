@@ -15,6 +15,17 @@ function readReport(...args) {
   }));
 }
 
+test('CLI help lists options without opening input files or running the benchmark', () => {
+  const output = execFileSync(process.execPath, [script, '--help', '--documents', 'missing.json'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  assert.match(output, /^Usage: node retrieval-pilot\.mjs/);
+  assert.match(output, /--documents <file>[^\n]+Requires --queries/);
+  assert.match(output, /--rankings[^\n]+Requires --json/);
+  assert.doesNotMatch(output, /Recall@1/);
+});
+
 test('JSON report exposes numeric metrics and labeled ranks', () => {
   const report = readReport();
 

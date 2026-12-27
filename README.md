@@ -10,6 +10,8 @@ Use Node.js 24. The benchmark uses the standard library and runs offline without
 node retrieval-pilot.mjs
 ```
 
+Run `node retrieval-pilot.mjs --help` to see all options and their requirements.
+
 For a machine-readable report, run `node retrieval-pilot.mjs --json`. It includes numeric overall and group metrics, each query’s relevant document, and both methods’ ranks and top document IDs. A rank of zero means the relevant document was missed. A `null` top document means the method returned no candidates. Run `node --test` to check the JSON output.
 
 The JSON `dataset` field records the document and query counts and a SHA-256 fingerprint of the evaluated document ID/text pairs and ordered query/label/group triples. The fingerprint identifies inputs across ranker configurations and ignores JSON file formatting and filenames. Changes to content, labels, or evaluation order produce a different fingerprint, so reports can be compared on matching inputs.

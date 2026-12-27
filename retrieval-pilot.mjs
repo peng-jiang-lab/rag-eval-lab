@@ -1,7 +1,7 @@
 // Run with Node.js 24: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { challengeQueries } from './fixtures/paraphrase-challenge.mjs';
 
@@ -45,8 +45,27 @@ const { values: options } = parseArgs({
     compare: { type: 'boolean' },
     json: { type: 'boolean' },
     rankings: { type: 'boolean' },
+    help: { type: 'boolean' },
   },
 });
+
+if (options.help) {
+  writeSync(process.stdout.fd, `Usage: node retrieval-pilot.mjs [options]
+
+Run the built-in retrieval benchmark or evaluate labeled queries on a custom corpus.
+
+  --queries <file>     Read labeled queries from JSON. Replaces the default queries.
+  --documents <file>   Read a document ID-to-text JSON object. Requires --queries.
+  --challenge         Use the built-in paraphrase challenge. Incompatible with --queries.
+  --trigrams          Include the character trigram ranker.
+  --bm25              Include the BM25 ranker.
+  --compare           Show pairwise rank comparisons overall and by query group.
+  --json              Write a machine-readable JSON report.
+  --rankings          Include scored candidate lists. Requires --json.
+  --help              Show this usage information.
+`);
+  process.exit(0);
+}
 
 if (options.rankings && !options.json) {
   throw new Error('--rankings requires --json');
