@@ -210,10 +210,11 @@ function compareRankers(methodIds, queryResults) {
   }));
 }
 
-const groups = new Set(queries.map(([, , group]) => group));
-const groupIndexes = Object.fromEntries([...groups].map(group => [
-  group, queries.flatMap(([, , label], index) => label === group ? [index] : []),
-]));
+const groupIndexes = Object.create(null);
+for (const [index, [, , group]] of queries.entries()) {
+  (groupIndexes[group] ??= []).push(index);
+}
+const groupEntries = Object.entries(groupIndexes);
 const methodNames = { overlap: 'Token overlap', weighted: 'IDF-weighted overlap' };
 const idf = word => Math.log(1 + index.length / weights.get(word));
 const results = {
@@ -252,7 +253,7 @@ if (options.bm25) {
 }
 const methods = Object.entries(methodNames).map(([id, name]) => {
   const ranks = results[id].map(({ rank }) => rank);
-  const groups = Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
+  const groups = Object.fromEntries(groupEntries.map(([group, indexes]) => [
     group, { count: indexes.length, ...metrics(indexes.map(index => ranks[index])) },
   ]));
   return { id, name, overall: metrics(ranks), groups };
@@ -268,7 +269,7 @@ const queryResults = queries.map(([query, relevantDocument, group], index) => ({
 const methodIds = Object.keys(methodNames);
 const comparisons = options.compare ? compareRankers(methodIds, queryResults) : undefined;
 const comparisonsByGroup = options.compare
-  ? Object.fromEntries(Object.entries(groupIndexes).map(([group, indexes]) => [
+  ? Object.fromEntries(groupEntries.map(([group, indexes]) => [
     group, compareRankers(methodIds, indexes.map(index => queryResults[index])),
   ]))
   : undefined;
@@ -284,13 +285,13 @@ if (options.json) {
 } else {
   console.table(Object.fromEntries(methods.map(({ name, overall }) => [name, formatMetrics(overall)])));
   console.log('Results by query group:');
-  console.table(Object.keys(groupIndexes).flatMap(group => methods.map(({ name, groups }) => ({
+  console.table(groupEntries.flatMap(([group]) => methods.map(({ name, groups }) => ({
     Group: group, Method: name, Queries: groups[group].count, ...formatMetrics(groups[group]),
   }))));
   if (comparisons) {
     console.log('Paired rank comparisons:');
     console.table(comparisons);
-    if (groups.size > 1) {
+    if (groupEntries.length > 1) {
       console.log('Paired rank comparisons by query group:');
       console.table(Object.entries(comparisonsByGroup).flatMap(([group, pairs]) =>
         pairs.map(pair => ({ group, ...pair })),
