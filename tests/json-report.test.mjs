@@ -243,6 +243,8 @@ test('a custom query file can evaluate new wording on the built-in corpus', t =>
   const flag = `--queries=${path}`;
   const report = readReport(flag);
   assert.deepEqual(readReport('--queries', path), report);
+  writeFileSync(path, '\uFEFF' + JSON.stringify([query]));
+  assert.deepEqual(readReport(flag), report);
   assert.equal(report.queries.length, 1);
   assert.deepEqual(report.queries[0].ranks, { overlap: 1, weighted: 1 });
   assert.deepEqual(report.methods[0].groups.Custom, { count: 1, recallAt1: 1, recallAt3: 1, mrr: 1 });
@@ -254,6 +256,8 @@ test('a custom query file can evaluate new wording on the built-in corpus', t =>
   assert.throws(() => readReport(flag), /unknown relevantDocument/);
   writeFileSync(path, '[');
   assert.throws(() => readReport(flag), error => error.stderr.includes(`Invalid JSON in ${path}`));
+  writeFileSync(path, Buffer.from(JSON.stringify([{ ...query, group: 'Caf\u00e9' }]), 'latin1'));
+  assert.throws(() => readReport(flag), error => error.stderr.includes(`Invalid UTF-8 in ${path}`));
 });
 
 test('custom documents and queries evaluate a separate corpus', t => {
@@ -292,6 +296,11 @@ test('custom documents and queries evaluate a separate corpus', t => {
   assert.throws(() => readReport(...args), /nonempty JSON object/);
   writeFileSync(documentPath, '{');
   assert.throws(() => readReport(...args), error => error.stderr.includes(`Invalid JSON in ${documentPath}`));
+  writeFileSync(queryPath, JSON.stringify([
+    { query: 'calibrate telescope', relevantDocument: 'telescope', group: 'Custom' },
+  ]));
+  writeFileSync(documentPath, Buffer.from(JSON.stringify({ telescope: 'Calibrate a telescope at the caf\u00e9.' }), 'latin1'));
+  assert.throws(() => readReport(...args), error => error.stderr.includes(`Invalid UTF-8 in ${documentPath}`));
 });
 
 test('the collection fixture has one direct query and one paraphrase per document', () => {

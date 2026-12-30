@@ -1,5 +1,6 @@
 // Run with Node.js 24: node retrieval-pilot.mjs
 // Synthetic documentation and hand-labeled queries for metric validation.
+import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -72,7 +73,9 @@ if (options.rankings && !options.json) {
 }
 
 function readJsonFile(path) {
-  const content = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+  const bytes = readFileSync(path);
+  if (!isUtf8(bytes)) throw new SyntaxError(`Invalid UTF-8 in ${path}`);
+  const content = bytes.toString('utf8').replace(/^\uFEFF/, '');
   try {
     return JSON.parse(content);
   } catch (error) {
