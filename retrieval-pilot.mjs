@@ -171,18 +171,34 @@ function compareDocumentIds(left, right) {
   return left < right ? -1 : 1;
 }
 
+function compareCandidates(left, right) {
+  return right.score - left.score || compareDocumentIds(left.id, right.id);
+}
+
 function resultsFor(documentIndex, tokenize, scoreDocument) {
   return queries.map(([query, relevant]) => {
     const queryTerms = tokenize(query);
-    const ranked = documentIndex
+    const candidates = documentIndex
       .map(([id, words]) => ({ id, score: scoreDocument(queryTerms, words) }))
-      .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score || compareDocumentIds(a.id, b.id));
-    return {
-      rank: ranked.findIndex(({ id }) => id === relevant) + 1,
-      topDocument: ranked[0]?.id ?? null,
-      rankedDocuments: options.rankings ? ranked : undefined,
-    };
+      .filter(({ score }) => score > 0);
+
+    if (options.rankings) {
+      candidates.sort(compareCandidates);
+      return {
+        rank: candidates.findIndex(({ id }) => id === relevant) + 1,
+        topDocument: candidates[0]?.id ?? null,
+        rankedDocuments: candidates,
+      };
+    }
+
+    const relevantCandidate = candidates.find(({ id }) => id === relevant);
+    let rank = relevantCandidate ? 1 : 0;
+    let topCandidate;
+    for (const candidate of candidates) {
+      if (relevantCandidate && compareCandidates(candidate, relevantCandidate) < 0) rank++;
+      if (!topCandidate || compareCandidates(candidate, topCandidate) < 0) topCandidate = candidate;
+    }
+    return { rank, topDocument: topCandidate?.id ?? null };
   });
 }
 

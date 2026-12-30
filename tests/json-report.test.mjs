@@ -170,7 +170,7 @@ test('paired comparisons treat a miss as worse than every valid rank', () => {
 });
 
 test('optional rankings expose ordered candidates and scores for each method', () => {
-  const args = ['--trigrams', '--compare'];
+  const args = ['--trigrams', '--bm25', '--compare'];
   const baseline = readReport(...args);
   const detailed = readReport(...args, '--rankings');
 
