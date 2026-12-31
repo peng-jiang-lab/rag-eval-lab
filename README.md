@@ -103,4 +103,10 @@ The GitHub Actions `retrieval-reports` artifact includes `collection-all-rankers
 
 All four methods ranked the relevant document first for all six direct queries. BM25 ranked the image-export document first for the paraphrased TIFF request, compared with second for token overlap. Two other paraphrases had no word-based matches to their relevant documents. Trigrams found both at rank one. These results are descriptive of a small authored dataset with one positive label per query. They do not establish performance on real museum records or an independently labeled evaluation set.
 
+### Reciprocal rank fusion experiment
+
+Run `node retrieval-pilot.mjs --rrf --compare` to enable BM25, character trigrams, and their fusion. Each retrieved document receives `1 / (60 + rank)` from each list where it appears, using one-based ranks and the full positive-scoring candidate lists. The fused list sorts documents by their summed contributions. [Cormack, Clarke, and Büttcher, SIGIR 2009](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf)
+
+On the 16-query baseline, fusion found 15 relevant documents in the top three, compared with 13 for BM25 and 14 for trigrams. For first place, fusion found 12 and trigrams found 13. With `--challenge --rrf`, fusion matched trigram ranks on all eight queries. On the collection fixture above, replace `--bm25 --trigrams` with `--rrf` to reproduce the comparison. Fusion placed 10 of 12 relevant documents first compared with 9 for trigrams, while its top-three count was 11 compared with 12 for trigrams. These small synthetic datasets show a trade-off between first-place and top-three retrieval.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.

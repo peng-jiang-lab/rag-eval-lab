@@ -43,6 +43,7 @@ const { values: options } = parseArgs({
     challenge: { type: 'boolean' },
     trigrams: { type: 'boolean' },
     bm25: { type: 'boolean' },
+    rrf: { type: 'boolean' },
     compare: { type: 'boolean' },
     json: { type: 'boolean' },
     rankings: { type: 'boolean' },
@@ -60,6 +61,7 @@ Run the built-in retrieval benchmark or evaluate labeled queries on a custom cor
   --challenge         Use the built-in paraphrase challenge. Incompatible with --queries.
   --trigrams          Include the character trigram ranker.
   --bm25              Include the BM25 ranker.
+  --rrf               Include BM25, trigrams, and their reciprocal rank fusion.
   --compare           Show pairwise rank comparisons overall and by query group.
   --json              Write a machine-readable JSON report.
   --rankings          Include scored candidate lists. Requires --json.
@@ -175,21 +177,23 @@ function compareCandidates(left, right) {
   return right.score - left.score || compareDocumentIds(left.id, right.id);
 }
 
-function resultsFor(documentIndex, tokenize, scoreDocument) {
+function rankedResult(candidates, relevant) {
+  candidates.sort(compareCandidates);
+  return {
+    rank: candidates.findIndex(({ id }) => id === relevant) + 1,
+    topDocument: candidates[0]?.id ?? null,
+    rankedDocuments: candidates,
+  };
+}
+
+function resultsFor(documentIndex, tokenize, scoreDocument, keepRankings = options.rankings) {
   return queries.map(([query, relevant]) => {
     const queryTerms = tokenize(query);
     const candidates = documentIndex
       .map(([id, words]) => ({ id, score: scoreDocument(queryTerms, words) }))
       .filter(({ score }) => score > 0);
 
-    if (options.rankings) {
-      candidates.sort(compareCandidates);
-      return {
-        rank: candidates.findIndex(({ id }) => id === relevant) + 1,
-        topDocument: candidates[0]?.id ?? null,
-        rankedDocuments: candidates,
-      };
-    }
+    if (keepRankings) return rankedResult(candidates, relevant);
 
     const relevantCandidate = candidates.find(({ id }) => id === relevant);
     let rank = relevantCandidate ? 1 : 0;
@@ -200,6 +204,17 @@ function resultsFor(documentIndex, tokenize, scoreDocument) {
     }
     return { rank, topDocument: topCandidate?.id ?? null };
   });
+}
+
+function fuseRankings(rankings) {
+  const scores = new Map();
+  const k = 60;
+  for (const ranking of rankings) {
+    for (const [index, { id }] of ranking.entries()) {
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + index + 1));
+    }
+  }
+  return Array.from(scores, ([id, score]) => ({ id, score }));
 }
 
 function metrics(ranks) {
@@ -240,12 +255,12 @@ const results = {
   overlap: resultsFor(index, terms, overlapScore),
   weighted: resultsFor(index, terms, (queryTerms, words) => overlapScore(queryTerms, words, idf)),
 };
-if (options.trigrams) {
+if (options.trigrams || options.rrf) {
   methodNames.trigrams = 'Character trigram similarity';
   const trigramIndex = Object.entries(documents).map(([id, text]) => [id, trigrams(text)]);
-  results.trigrams = resultsFor(trigramIndex, trigrams, trigramScore);
+  results.trigrams = resultsFor(trigramIndex, trigrams, trigramScore, options.rankings || options.rrf);
 }
-if (options.bm25) {
+if (options.bm25 || options.rrf) {
   methodNames.bm25 = 'BM25';
   const k1 = 1.2;
   const b = 0.75;
@@ -268,6 +283,16 @@ if (options.bm25) {
       score += idf * (k1 + 1) * frequency / (frequency + normalization);
     }
     return score;
+  }, options.rankings || options.rrf);
+}
+if (options.rrf) {
+  methodNames.rrf = 'BM25 and trigram rank fusion';
+  results.rrf = queries.map(([, relevant], index) => {
+    const candidates = fuseRankings([
+      results.bm25[index].rankedDocuments,
+      results.trigrams[index].rankedDocuments,
+    ]);
+    return rankedResult(candidates, relevant);
   });
 }
 const methods = Object.entries(methodNames).map(([id, name]) => {

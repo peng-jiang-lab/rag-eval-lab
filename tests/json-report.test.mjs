@@ -147,6 +147,34 @@ test('BM25 weights document term frequency and length, including empty token set
   assert.deepEqual(empty.methods[3].overall, { recallAt1: 0, recallAt3: 0, mrr: 0 });
 });
 
+test('rank fusion sums one-based rank contributions from BM25 and trigrams', () => {
+  const baseline = readReport('--challenge', '--trigrams', '--bm25');
+  const summary = readReport('--challenge', '--rrf');
+  const detailed = readReport('--challenge', '--rrf', '--rankings');
+  assert.deepEqual(summary.methods.slice(0, 4), baseline.methods);
+  assert.equal(summary.methods[4].id, 'rrf');
+  assert.deepEqual(summary.methods, detailed.methods);
+
+  for (const [index, query] of detailed.queries.entries()) {
+    const { rankedDocuments, ...result } = query;
+    assert.deepEqual(result, summary.queries[index]);
+    const { bm25, trigrams, rrf } = rankedDocuments;
+    const candidates = new Set([...bm25, ...trigrams].map(({ id }) => id));
+    assert.equal(rrf.length, candidates.size);
+    assert.deepEqual(new Set(rrf.map(({ id }) => id)), candidates);
+    for (const { id, score } of rrf) {
+      const bm25Rank = bm25.findIndex(candidate => candidate.id === id) + 1;
+      const trigramRank = trigrams.findIndex(candidate => candidate.id === id) + 1;
+      const expected = (bm25Rank ? 1 / (60 + bm25Rank) : 0) +
+        (trigramRank ? 1 / (60 + trigramRank) : 0);
+      assert.equal(score, expected);
+    }
+  }
+  const recovery = summary.queries.find(({ relevantDocument }) => relevantDocument === 'restore');
+  assert.equal(recovery.ranks.bm25, 0);
+  assert.equal(recovery.ranks.rrf, 4);
+});
+
 test('paired comparisons treat a miss as worse than every valid rank', () => {
   const summary = readReport('--trigrams');
   assert.equal(summary.comparisons, undefined);
