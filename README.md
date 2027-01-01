@@ -109,4 +109,6 @@ Run `node retrieval-pilot.mjs --rrf --compare` to enable BM25, character trigram
 
 On the 16-query baseline, fusion found 15 relevant documents in the top three, compared with 13 for BM25 and 14 for trigrams. For first place, fusion found 12 and trigrams found 13. With `--challenge --rrf`, fusion matched trigram ranks on all eight queries. On the collection fixture above, replace `--bm25 --trigrams` with `--rrf` to reproduce the comparison. Fusion placed 10 of 12 relevant documents first compared with 9 for trigrams, while its top-three count was 11 compared with 12 for trigrams. These small synthetic datasets show a trade-off between first-place and top-three retrieval.
 
+The GitHub Actions `retrieval-reports` artifact includes `baseline-rrf.json`, `paraphrase-challenge-rrf.json`, and `collection-rrf.json`. Each includes the rankings and scores for all five methods and their paired comparisons, so the fusion result can be traced back to its input rankings.
+
 The next experiment will compare semantic retrieval on a larger query set with separate direct-match and paraphrase groups. Keeping an evaluation set aside before tuning will make the comparison easier to interpret.
